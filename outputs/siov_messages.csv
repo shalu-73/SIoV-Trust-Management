@@ -1,0 +1,1 @@
+time,sender_id,sender_type,sender_edge,sender_lane,sender_x,sender_y,sender_speed,receiver_id,receiver_edge,msg_type,channel,latency_ms,distance_m,is_correct,trust_score,social_score,reputation,reward,cluster_id,on_trusted_path,is_malicious

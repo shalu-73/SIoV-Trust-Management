@@ -1,0 +1,23 @@
+<configuration>
+  <input>
+    <net-file        value="area.net.xml"/>
+    <route-files     value="routes_enhanced.rou.xml"/>
+    <additional-files value="scenarios.add.xml"/>
+  </input>
+  <output>
+    <fcd-output value="../outputs/fcd.xml"/>
+  </output>
+  <time>
+    <begin value="0"/>
+    <end   value="500"/>
+    <step-length value="1"/>
+  </time>
+  <processing>
+    <ignore-route-errors value="true"/>
+    <time-to-teleport value="60"/>
+  </processing>
+  <report>
+    <verbose value="false"/>
+    <no-step-log value="true"/>
+  </report>
+</configuration>

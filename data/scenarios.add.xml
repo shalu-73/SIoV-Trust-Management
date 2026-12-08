@@ -1,0 +1,55 @@
+<additional>
+
+  <!-- ═══ SCENARIO: ROAD CONSTRUCTION ZONES ═══
+       Speed reduced to 10 km/h on these edges   -->
+  <variableSpeedSign id="construction_0" lanes="-792027382#0_0">
+    <step time="0"   speed="2.78"/>  <!-- 10 km/h -->
+    <step time="300" speed="13.9"/> <!-- back to 50 km/h -->
+  </variableSpeedSign>
+  <variableSpeedSign id="construction_1" lanes="-89653443_0">
+    <step time="0"   speed="2.78"/>  <!-- 10 km/h -->
+    <step time="300" speed="13.9"/> <!-- back to 50 km/h -->
+  </variableSpeedSign>
+  <variableSpeedSign id="construction_2" lanes="796010915_0">
+    <step time="0"   speed="2.78"/>  <!-- 10 km/h -->
+    <step time="300" speed="13.9"/> <!-- back to 50 km/h -->
+  </variableSpeedSign>
+
+  <!-- ═══ SCENARIO: CONGESTION ZONES ═══
+       Speed reduced to simulate heavy traffic -->
+  <variableSpeedSign id="congestion_0" lanes="793745380#0_0">
+    <step time="100" speed="5.0"/>  <!-- congestion starts -->
+    <step time="350" speed="13.9"/> <!-- congestion clears -->
+  </variableSpeedSign>
+  <variableSpeedSign id="congestion_1" lanes="1047825123#2_0">
+    <step time="100" speed="5.0"/>  <!-- congestion starts -->
+    <step time="350" speed="13.9"/> <!-- congestion clears -->
+  </variableSpeedSign>
+  <variableSpeedSign id="congestion_2" lanes="89653440#2_0">
+    <step time="100" speed="5.0"/>  <!-- congestion starts -->
+    <step time="350" speed="13.9"/> <!-- congestion clears -->
+  </variableSpeedSign>
+  <variableSpeedSign id="congestion_3" lanes="89646529#12_0">
+    <step time="100" speed="5.0"/>  <!-- congestion starts -->
+    <step time="350" speed="13.9"/> <!-- congestion clears -->
+  </variableSpeedSign>
+
+  <!-- ═══ SCENARIO: REROUTING DETECTOR ═══
+       Vehicles get rerouted if congestion detected -->
+  <rerouter id="rerouter_0" edges="792774297">
+    <interval begin="100" end="400">
+      <destProbReroute id="-793745410#1"/>
+    </interval>
+  </rerouter>
+  <rerouter id="rerouter_1" edges="89646529#11">
+    <interval begin="100" end="400">
+      <destProbReroute id="89783319#0"/>
+    </interval>
+  </rerouter>
+  <rerouter id="rerouter_2" edges="89653449#0">
+    <interval begin="100" end="400">
+      <destProbReroute id="375118323#1"/>
+    </interval>
+  </rerouter>
+
+</additional>

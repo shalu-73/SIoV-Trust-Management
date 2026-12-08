@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: #0a0e1a;
+    font-family: 'Courier New', monospace;
+    color: #e2e8f0;
+    overflow: hidden;
+  }
+  #container {
+    display: flex;
+    width: 100vw;
+    height: 100vh;
+  }
+  #canvas-wrap {
+    flex: 1;
+    position: relative;
+  }
+  canvas {
+    display: block;
+    cursor: crosshair;
+  }
+  #info-panel {
+    width: 300px;
+    background: #0f1629;
+    border-left: 1px solid #1e3a5f;
+    padding: 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  #panel-title {
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: #4fc3f7;
+    border-bottom: 1px solid #1e3a5f;
+    padding-bottom: 10px;
+  }
+  #panel-idle {
+    color: #4a5568;
+    font-size: 12px;
+    text-align: center;
+    margin-top: 40px;
+    line-height: 1.8;
+  }
+  #vehicle-info { display: none; }
+  .vid-badge {
+    background: #1e3a5f;
+    border: 1px solid #4fc3f7;
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 18px;
+    font-weight: bold;
+    color: #4fc3f7;
+    letter-spacing: 2px;
+  }
+  .status-badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 1px;
+  }
+  .status-trusted   { background:#14532d; color:#4ade80; border:1px solid #22c55e; }
+  .status-malicious { background:#7f1d1d; color:#fca5a5; border:1px solid #ef4444; }
+  .status-below     { background:#7c2d12; color:#fdba74; border:1px solid #f97316; }
+  .metric-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid #1a2744;
+    font-size: 12px;
+  }
+  .metric-label { color: #94a3b8; }
+  .metric-value { color: #e2e8f0; font-weight: bold; }
+  .metric-value.good  { color: #4ade80; }
+  .metric-value.warn  { color: #fbbf24; }
+  .metric-value.bad   { color: #f87171; }
+  .bar-wrap {
+    background: #1a2744;
+    border-radius: 4px;
+    height: 6px;
+    margin-top: 3px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.4s ease;
+  }
+  #legend {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(10,14,26,0.85);
+    border: 1px solid #1e3a5f;
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: 11px;
+    backdrop-filter: blur(4px);
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0;
+    color: #cbd5e1;
+  }
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  #controls {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    display: flex;
+    gap: 8px;
+  }
+  button {
+    background: #1e3a5f;
+    color: #4fc3f7;
+    border: 1px solid #2d5a8e;
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-size: 11px;
+    cursor: pointer;
+    font-family: inherit;
+    letter-spacing: 1px;
+  }
+  button:hover { background: #2d5a8e; }
+  #stats-bar {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: rgba(10,14,26,0.85);
+    border: 1px solid #1e3a5f;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 11px;
+    backdrop-filter: blur(4px);
+    color: #94a3b8;
+    line-height: 1.8;
+  }
+  #stats-bar span { color: #4fc3f7; font-weight: bold; }
+  .section-hdr {
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: #4a5568;
+    text-transform: uppercase;
+    margin-top: 8px;
+    margin-bottom: 2px;
+  }
+</style>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrap">
+    <canvas id="c"></canvas>
+    <div id="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#22c55e"></div> Trusted (trust &ge; threshold)</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#f97316"></div> Below threshold</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div> Malicious vehicle</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#eab308;border-radius:0;width:18px;height:4px"></div> Trusted path (gold)</div>
+      <div class="legend-item" style="color:#4a5568;font-size:10px;margin-top:4px">Click any node for info</div>
+    </div>
+    <div id="stats-bar">
+      Vehicles: <span>80</span> &nbsp;|&nbsp;
+      Trusted: <span>67</span> &nbsp;|&nbsp;
+      Malicious: <span>13</span> &nbsp;|&nbsp;
+      Edges: <span>330</span>
+    </div>
+    <div id="controls">
+      <button onclick="resetView()">Reset View</button>
+      <button onclick="animatePath()">Animate Path</button>
+    </div>
+  </div>
+
+  <div id="info-panel">
+    <div id="panel-title">Vehicle Inspector</div>
+    <div id="panel-idle">
+      &#x2190; Click any node<br>on the network<br>to inspect vehicle<br>details
+    </div>
+    <div id="vehicle-info"></div>
+  </div>
+</div>
+
+<script>
+const NODES = [{"id": "89", "x": 702.3, "y": 320.0, "trust": 0.9754, "social": 0.407, "reputation": 0.9753, "reward": 0.6765, "precision": 0.8857, "recall": 1.0, "friends": 150, "cluster": "2.0", "vtype": "car", "sent": 1137, "recv": 1259, "lat": 70.88, "path_len": 1, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "170", "x": 603.4, "y": 336.0, "trust": 0.9828, "social": 0.418, "reputation": 0.9827, "reward": 0.6875, "precision": 0.8988, "recall": 1.0, "friends": 89, "cluster": "0.0", "vtype": "car", "sent": 978, "recv": 967, "lat": 64.43, "path_len": 3, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "24", "x": 641.0, "y": 358.2, "trust": 0.9924, "social": 0.473, "reputation": 0.9924, "reward": 0.6945, "precision": 0.9091, "recall": 1.0, "friends": 138, "cluster": "15.0", "vtype": "car", "sent": 891, "recv": 808, "lat": 73.98, "path_len": 5, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "205", "x": 629.2, "y": 375.0, "trust": 1.0, "social": 0.573, "reputation": 0.9999, "reward": 0.7272, "precision": 0.91, "recall": 1.0, "friends": 81, "cluster": "0.0", "vtype": "car", "sent": 878, "recv": 893, "lat": 64.94, "path_len": 3, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "160", "x": 702.3, "y": 418.2, "trust": 1.0, "social": 0.87, "reputation": 0.9999, "reward": 0.7837, "precision": 0.875, "recall": 1.0, "friends": 110, "cluster": "1.0", "vtype": "car", "sent": 864, "recv": 859, "lat": 70.16, "path_len": 1, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "149", "x": 684.8, "y": 438.0, "trust": 0.9988, "social": 0.695, "reputation": 0.9991, "reward": 0.7538, "precision": 0.8863, "recall": 1.0, "friends": 119, "cluster": "1.0", "vtype": "car", "sent": 774, "recv": 838, "lat": 66.41, "path_len": 3, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "242", "x": 705.4, "y": 475.6, "trust": 1.0, "social": 0.54, "reputation": 0.9999, "reward": 0.7218, "precision": 0.9174, "recall": 1.0, "friends": 63, "cluster": "0.0", "vtype": "car", "sent": 763, "recv": 810, "lat": 64.1, "path_len": 3, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "144", "x": 582.4, "y": 431.8, "trust": 0.9877, "social": 0.415, "reputation": 0.9876, "reward": 0.6752, "precision": 0.9091, "recall": 1.0, "friends": 93, "cluster": "0.0", "vtype": "car", "sent": 726, "recv": 733, "lat": 74.03, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "201", "x": 616.4, "y": 477.2, "trust": 0.9935, "social": 0.51, "reputation": 0.9934, "reward": 0.7063, "precision": 0.9054, "recall": 1.0, "friends": 81, "cluster": "3.0", "vtype": "car", "sent": 708, "recv": 713, "lat": 71.4, "path_len": 5, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "174", "x": 555.7, "y": 453.0, "trust": 1.0, "social": 0.852, "reputation": 0.9999, "reward": 0.776, "precision": 0.8875, "recall": 1.0, "friends": 98, "cluster": "0.0", "vtype": "car", "sent": 702, "recv": 757, "lat": 69.58, "path_len": 4, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "157", "x": 566.2, "y": 486.2, "trust": 1.0, "social": 0.588, "reputation": 0.9999, "reward": 0.7292, "precision": 0.9259, "recall": 1.0, "friends": 106, "cluster": "2.0", "vtype": "car", "sent": 702, "recv": 826, "lat": 68.91, "path_len": 8, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "195", "x": 582.4, "y": 533.6, "trust": 1.0, "social": 0.622, "reputation": 0.9999, "reward": 0.731, "precision": 0.9031, "recall": 1.0, "friends": 88, "cluster": "4.0", "vtype": "car", "sent": 702, "recv": 662, "lat": 72.27, "path_len": 1, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "110", "x": 520.1, "y": 485.2, "trust": 1.0, "social": 0.763, "reputation": 0.9999, "reward": 0.7532, "precision": 0.8948, "recall": 1.0, "friends": 122, "cluster": "0.0", "vtype": "car", "sent": 675, "recv": 756, "lat": 72.91, "path_len": 9, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "129", "x": 521.1, "y": 517.7, "trust": 0.7052, "social": 0.787, "reputation": 0.7046, "reward": 0.5978, "precision": 0.2844, "recall": 1.0, "friends": 112, "cluster": "1.0", "vtype": "car", "sent": 675, "recv": 781, "lat": 74.93, "path_len": 0, "is_mal": 1, "color": "#ef4444", "status": "Malicious"}, {"id": "97", "x": 538.0, "y": 590.8, "trust": 0.9885, "social": 0.674, "reputation": 0.9888, "reward": 0.729, "precision": 0.8691, "recall": 1.0, "friends": 119, "cluster": "23.0", "vtype": "car", "sent": 657, "recv": 538, "lat": 76.38, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "197", "x": 509.9, "y": 585.3, "trust": 1.0, "social": 0.888, "reputation": 0.9999, "reward": 0.7861, "precision": 0.8909, "recall": 1.0, "friends": 84, "cluster": "4.0", "vtype": "car", "sent": 651, "recv": 769, "lat": 70.99, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "27", "x": 472.7, "y": 543.8, "trust": 0.9961, "social": 0.629, "reputation": 0.996, "reward": 0.726, "precision": 0.8915, "recall": 1.0, "friends": 101, "cluster": "35.0", "vtype": "car", "sent": 636, "recv": 609, "lat": 75.06, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "199", "x": 468.7, "y": 606.2, "trust": 1.0, "social": 0.699, "reputation": 0.9999, "reward": 0.7467, "precision": 0.8994, "recall": 1.0, "friends": 81, "cluster": "5.0", "vtype": "car", "sent": 636, "recv": 680, "lat": 72.06, "path_len": 1, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "215", "x": 451.5, "y": 645.5, "trust": 0.6772, "social": 0.593, "reputation": 0.6776, "reward": 0.5532, "precision": 0.2594, "recall": 1.0, "friends": 86, "cluster": "6.0", "vtype": "car", "sent": 636, "recv": 758, "lat": 68.61, "path_len": 0, "is_mal": 1, "color": "#ef4444", "status": "Malicious"}, {"id": "223", "x": 415.8, "y": 520.4, "trust": 0.9788, "social": 0.413, "reputation": 0.9792, "reward": 0.6829, "precision": 0.8915, "recall": 1.0, "friends": 76, "cluster": "7.0", "vtype": "car", "sent": 636, "recv": 715, "lat": 68.75, "path_len": 9, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "186", "x": 400.0, "y": 648.9, "trust": 1.0, "social": 0.88, "reputation": 0.9999, "reward": 0.7815, "precision": 0.905, "recall": 1.0, "friends": 94, "cluster": "3.0", "vtype": "car", "sent": 621, "recv": 730, "lat": 73.02, "path_len": 3, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "78", "x": 375.5, "y": 630.7, "trust": 0.9887, "social": 0.486, "reputation": 0.9886, "reward": 0.6928, "precision": 0.8997, "recall": 1.0, "friends": 108, "cluster": "21.0", "vtype": "car", "sent": 618, "recv": 647, "lat": 75.45, "path_len": 9, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "130", "x": 360.2, "y": 571.3, "trust": 1.0, "social": 0.578, "reputation": 0.9999, "reward": 0.7193, "precision": 0.9126, "recall": 1.0, "friends": 106, "cluster": "2.0", "vtype": "car", "sent": 618, "recv": 589, "lat": 74.22, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "172", "x": 347.5, "y": 538.7, "trust": 0.9972, "social": 0.717, "reputation": 0.9971, "reward": 0.7483, "precision": 0.8797, "recall": 1.0, "friends": 86, "cluster": "2.0", "vtype": "car", "sent": 615, "recv": 610, "lat": 72.33, "path_len": 9, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "94", "x": 290.9, "y": 655.9, "trust": 1.0, "social": 0.582, "reputation": 0.9999, "reward": 0.7163, "precision": 0.9069, "recall": 1.0, "friends": 107, "cluster": "28.0", "vtype": "car", "sent": 612, "recv": 620, "lat": 76.71, "path_len": 2, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "132", "x": 302.9, "y": 554.5, "trust": 0.6885, "social": 0.943, "reputation": 0.6887, "reward": 0.62, "precision": 0.2261, "recall": 1.0, "friends": 117, "cluster": "3.0", "vtype": "car", "sent": 606, "recv": 630, "lat": 74.84, "path_len": 2, "is_mal": 1, "color": "#ef4444", "status": "Malicious"}, {"id": "182", "x": 302.5, "y": 511.4, "trust": 1.0, "social": 0.825, "reputation": 0.9999, "reward": 0.7684, "precision": 0.9117, "recall": 1.0, "friends": 93, "cluster": "7.0", "vtype": "car", "sent": 600, "recv": 597, "lat": 74.36, "path_len": 1, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "235", "x": 287.4, "y": 503.7, "trust": 1.0, "social": 0.754, "reputation": 0.9999, "reward": 0.7682, "precision": 0.8967, "recall": 1.0, "friends": 79, "cluster": "8.0", "vtype": "car", "sent": 600, "recv": 671, "lat": 65.03, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "84", "x": 202.7, "y": 591.5, "trust": 0.99, "social": 0.608, "reputation": 0.9899, "reward": 0.7222, "precision": 0.8827, "recall": 1.0, "friends": 114, "cluster": "11.0", "vtype": "car", "sent": 597, "recv": 641, "lat": 72.56, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "7", "x": 207.4, "y": 545.5, "trust": 0.9904, "social": 0.464, "reputation": 0.9903, "reward": 0.6909, "precision": 0.9065, "recall": 1.0, "friends": 89, "cluster": "0.0", "vtype": "car", "sent": 588, "recv": 560, "lat": 71.06, "path_len": 9, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "218", "x": 167.3, "y": 552.7, "trust": 1.0, "social": 0.627, "reputation": 0.9999, "reward": 0.736, "precision": 0.9065, "recall": 1.0, "friends": 69, "cluster": "0.0", "vtype": "car", "sent": 588, "recv": 623, "lat": 66.28, "path_len": 3, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "188", "x": 159.1, "y": 525.7, "trust": 0.9844, "social": 0.492, "reputation": 0.9844, "reward": 0.7045, "precision": 0.89, "recall": 1.0, "friends": 85, "cluster": "9.0", "vtype": "car", "sent": 582, "recv": 607, "lat": 66.89, "path_len": 9, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "236", "x": 168.8, "y": 488.0, "trust": 1.0, "social": 0.64, "reputation": 0.9999, "reward": 0.7352, "precision": 0.9016, "recall": 1.0, "friends": 71, "cluster": "9.0", "vtype": "car", "sent": 579, "recv": 593, "lat": 71.85, "path_len": 2, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "212", "x": 96.7, "y": 505.9, "trust": 0.9989, "social": 0.658, "reputation": 0.999, "reward": 0.7361, "precision": 0.8925, "recall": 1.0, "friends": 81, "cluster": "9.0", "vtype": "car", "sent": 577, "recv": 648, "lat": 73.26, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "121", "x": 167.8, "y": 438.3, "trust": 1.0, "social": 0.628, "reputation": 0.9999, "reward": 0.7303, "precision": 0.9028, "recall": 1.0, "friends": 98, "cluster": "1.0", "vtype": "car", "sent": 576, "recv": 624, "lat": 73.54, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "50", "x": 133.6, "y": 430.3, "trust": 0.9942, "social": 0.532, "reputation": 0.9941, "reward": 0.7046, "precision": 0.9032, "recall": 1.0, "friends": 91, "cluster": "31.0", "vtype": "car", "sent": 558, "recv": 585, "lat": 75.71, "path_len": 4, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "146", "x": 83.6, "y": 422.8, "trust": 0.994, "social": 0.59, "reputation": 0.9939, "reward": 0.7175, "precision": 0.8937, "recall": 1.0, "friends": 91, "cluster": "5.0", "vtype": "car", "sent": 555, "recv": 568, "lat": 74.78, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "240", "x": 109.3, "y": 389.8, "trust": 0.9923, "social": 0.536, "reputation": 0.9922, "reward": 0.7042, "precision": 0.8989, "recall": 1.0, "friends": 67, "cluster": "10.0", "vtype": "car", "sent": 554, "recv": 579, "lat": 75.83, "path_len": 1, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "45", "x": 66.3, "y": 372.9, "trust": 1.0, "social": 0.897, "reputation": 0.9999, "reward": 0.7854, "precision": 0.8986, "recall": 1.0, "friends": 113, "cluster": "30.0", "vtype": "car", "sent": 552, "recv": 551, "lat": 72.64, "path_len": 2, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "206", "x": 108.5, "y": 342.9, "trust": 1.0, "social": 0.926, "reputation": 0.9999, "reward": 0.8044, "precision": 0.8931, "recall": 1.0, "friends": 78, "cluster": "8.0", "vtype": "car", "sent": 552, "recv": 610, "lat": 63.86, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "25", "x": 87.3, "y": 320.0, "trust": 0.9976, "social": 0.585, "reputation": 0.9975, "reward": 0.7178, "precision": 0.9016, "recall": 1.0, "friends": 78, "cluster": "12.0", "vtype": "car", "sent": 549, "recv": 568, "lat": 75.26, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "116", "x": 193.3, "y": 303.7, "trust": 0.703, "social": 0.852, "reputation": 0.7027, "reward": 0.6076, "precision": 0.2696, "recall": 1.0, "friends": 99, "cluster": "3.0", "vtype": "car", "sent": 549, "recv": 608, "lat": 76.26, "path_len": 9, "is_mal": 1, "color": "#ef4444", "status": "Malicious"}, {"id": "37", "x": 166.4, "y": 283.0, "trust": 0.9994, "social": 0.525, "reputation": 0.9993, "reward": 0.7054, "precision": 0.9148, "recall": 1.0, "friends": 85, "cluster": "36.0", "vtype": "car", "sent": 540, "recv": 569, "lat": 76.14, "path_len": 2, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "71", "x": 160.5, "y": 262.5, "trust": 0.97, "social": 0.424, "reputation": 0.9709, "reward": 0.6707, "precision": 0.8722, "recall": 1.0, "friends": 99, "cluster": "35.0", "vtype": "car", "sent": 540, "recv": 551, "lat": 75.14, "path_len": 9, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "217", "x": 197.6, "y": 254.3, "trust": 0.6838, "social": 0.666, "reputation": 0.6843, "reward": 0.5636, "precision": 0.2611, "recall": 1.0, "friends": 77, "cluster": "8.0", "vtype": "car", "sent": 540, "recv": 615, "lat": 73.87, "path_len": 3, "is_mal": 1, "color": "#ef4444", "status": "Malicious"}, {"id": "127", "x": 180.8, "y": 229.2, "trust": 1.0, "social": 0.795, "reputation": 0.9999, "reward": 0.7598, "precision": 0.905, "recall": 1.0, "friends": 95, "cluster": "2.0", "vtype": "car", "sent": 537, "recv": 560, "lat": 76.14, "path_len": 3, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "227", "x": 207.4, "y": 221.9, "trust": 1.0, "social": 0.625, "reputation": 0.9999, "reward": 0.7338, "precision": 0.9017, "recall": 1.0, "friends": 72, "cluster": "11.0", "vtype": "car", "sent": 519, "recv": 499, "lat": 70.77, "path_len": 9, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "truck_19", "x": 191.6, "y": 192.3, "trust": 1.0, "social": 0.933, "reputation": 0.9999, "reward": 0.7888, "precision": 0.8863, "recall": 1.0, "friends": 38, "cluster": "1.0", "vtype": "truck", "sent": 519, "recv": 509, "lat": 75.22, "path_len": 1, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "232", "x": 155.9, "y": 142.7, "trust": 0.9978, "social": 0.578, "reputation": 0.9977, "reward": 0.7332, "precision": 0.9031, "recall": 1.0, "friends": 73, "cluster": "12.0", "vtype": "car", "sent": 516, "recv": 523, "lat": 64.08, "path_len": 1, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "90", "x": 203.5, "y": 152.2, "trust": 0.9855, "social": 0.468, "reputation": 0.9853, "reward": 0.6907, "precision": 0.8961, "recall": 1.0, "friends": 89, "cluster": "7.0", "vtype": "car", "sent": 510, "recv": 590, "lat": 73.27, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "104", "x": 216.7, "y": 136.7, "trust": 1.0, "social": 0.818, "reputation": 0.9999, "reward": 0.7643, "precision": 0.9167, "recall": 1.0, "friends": 110, "cluster": "0.0", "vtype": "car", "sent": 504, "recv": 599, "lat": 72.89, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "42", "x": 248.3, "y": 142.4, "trust": 0.9941, "social": 0.513, "reputation": 0.9941, "reward": 0.7049, "precision": 0.9062, "recall": 1.0, "friends": 57, "cluster": "1.0", "vtype": "car", "sent": 501, "recv": 424, "lat": 72.94, "path_len": 9, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "57", "x": 257.3, "y": 123.6, "trust": 0.6675, "social": 0.734, "reputation": 0.6674, "reward": 0.573, "precision": 0.2176, "recall": 1.0, "friends": 94, "cluster": "1.0", "vtype": "car", "sent": 501, "recv": 573, "lat": 70.6, "path_len": 9, "is_mal": 1, "color": "#ef4444", "status": "Malicious"}, {"id": "112", "x": 217.2, "y": 21.7, "trust": 0.9972, "social": 0.476, "reputation": 0.9971, "reward": 0.7002, "precision": 0.9182, "recall": 1.0, "friends": 103, "cluster": "2.0", "vtype": "car", "sent": 501, "recv": 550, "lat": 72.31, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "133", "x": 262.1, "y": 49.4, "trust": 0.702, "social": 0.753, "reputation": 0.7022, "reward": 0.5944, "precision": 0.2834, "recall": 1.0, "friends": 108, "cluster": "6.0", "vtype": "car", "sent": 501, "recv": 586, "lat": 71.57, "path_len": 9, "is_mal": 1, "color": "#ef4444", "status": "Malicious"}, {"id": "3", "x": 286.2, "y": 45.2, "trust": 0.9926, "social": 0.483, "reputation": 0.9925, "reward": 0.695, "precision": 0.908, "recall": 1.0, "friends": 72, "cluster": "22.0", "vtype": "car", "sent": 500, "recv": 566, "lat": 74.98, "path_len": 3, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "62", "x": 329.7, "y": 103.7, "trust": 1.0, "social": 0.861, "reputation": 0.9999, "reward": 0.7756, "precision": 0.9277, "recall": 1.0, "friends": 103, "cluster": "9.0", "vtype": "car", "sent": 498, "recv": 512, "lat": 74.37, "path_len": 9, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "180", "x": 326.1, "y": 12.1, "trust": 1.0, "social": 0.906, "reputation": 0.9999, "reward": 0.785, "precision": 0.8996, "recall": 1.0, "friends": 78, "cluster": "7.0", "vtype": "car", "sent": 498, "recv": 570, "lat": 74.15, "path_len": 4, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "34", "x": 364.6, "y": 96.6, "trust": 1.0, "social": 0.721, "reputation": 0.9999, "reward": 0.7529, "precision": 0.8963, "recall": 1.0, "friends": 78, "cluster": "33.0", "vtype": "car", "sent": 492, "recv": 450, "lat": 70.86, "path_len": 9, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "150", "x": 379.5, "y": 60.1, "trust": 1.0, "social": 0.664, "reputation": 0.9999, "reward": 0.7326, "precision": 0.8998, "recall": 1.0, "friends": 73, "cluster": "1.0", "vtype": "car", "sent": 489, "recv": 421, "lat": 76.77, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "209", "x": 400.0, "y": -38.3, "trust": 0.9782, "social": 0.401, "reputation": 0.9781, "reward": 0.6732, "precision": 0.8923, "recall": 1.0, "friends": 77, "cluster": "5.0", "vtype": "car", "sent": 483, "recv": 527, "lat": 73.33, "path_len": 9, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "103", "x": 423.7, "y": 18.5, "trust": 1.0, "social": 0.784, "reputation": 0.9999, "reward": 0.7548, "precision": 0.9144, "recall": 1.0, "friends": 59, "cluster": "0.0", "vtype": "car", "sent": 479, "recv": 345, "lat": 74.66, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "185", "x": 445.2, "y": 34.4, "trust": 0.9799, "social": 0.495, "reputation": 0.9795, "reward": 0.6952, "precision": 0.8805, "recall": 1.0, "friends": 77, "cluster": "4.0", "vtype": "car", "sent": 477, "recv": 476, "lat": 71.76, "path_len": 9, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "208", "x": 472.3, "y": 19.0, "trust": 0.9987, "social": 0.599, "reputation": 0.9985, "reward": 0.7248, "precision": 0.9015, "recall": 1.0, "friends": 62, "cluster": "11.0", "vtype": "car", "sent": 477, "recv": 381, "lat": 72.86, "path_len": 2, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "142", "x": 503.5, "y": 1.5, "trust": 1.0, "social": 0.827, "reputation": 0.9999, "reward": 0.7699, "precision": 0.8903, "recall": 1.0, "friends": 99, "cluster": "0.0", "vtype": "car", "sent": 474, "recv": 494, "lat": 70.33, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "187", "x": 524.1, "y": 20.5, "trust": 0.9754, "social": 0.404, "reputation": 0.9753, "reward": 0.6712, "precision": 0.8861, "recall": 1.0, "friends": 86, "cluster": "9.0", "vtype": "car", "sent": 474, "recv": 468, "lat": 74.06, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "189", "x": 507.4, "y": 109.1, "trust": 0.9858, "social": 0.463, "reputation": 0.9857, "reward": 0.6906, "precision": 0.8974, "recall": 1.0, "friends": 84, "cluster": "10.0", "vtype": "car", "sent": 468, "recv": 538, "lat": 72.8, "path_len": 9, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "231", "x": 507.2, "y": 145.1, "trust": 0.6816, "social": 0.747, "reputation": 0.6816, "reward": 0.5801, "precision": 0.2436, "recall": 1.0, "friends": 67, "cluster": "3.0", "vtype": "car", "sent": 468, "recv": 503, "lat": 72.8, "path_len": 4, "is_mal": 1, "color": "#ef4444", "status": "Malicious"}, {"id": "0", "x": 547.2, "y": 117.4, "trust": 1.0, "social": 0.976, "reputation": 0.9999, "reward": 0.7905, "precision": 0.9111, "recall": 1.0, "friends": 64, "cluster": "0.0", "vtype": "car", "sent": 461, "recv": 467, "lat": 76.44, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "131", "x": 557.7, "y": 135.3, "trust": 0.6566, "social": 0.609, "reputation": 0.6566, "reward": 0.5422, "precision": 0.2157, "recall": 1.0, "friends": 98, "cluster": "7.0", "vtype": "car", "sent": 459, "recv": 494, "lat": 70.47, "path_len": 0, "is_mal": 1, "color": "#ef4444", "status": "Malicious"}, {"id": "107", "x": 565.3, "y": 154.7, "trust": 0.6688, "social": 0.753, "reputation": 0.6694, "reward": 0.5744, "precision": 0.2171, "recall": 1.0, "friends": 85, "cluster": "3.0", "vtype": "car", "sent": 456, "recv": 438, "lat": 72.77, "path_len": 0, "is_mal": 1, "color": "#ef4444", "status": "Malicious"}, {"id": "69", "x": 666.8, "y": 92.1, "trust": 0.6681, "social": 0.532, "reputation": 0.6677, "reward": 0.5272, "precision": 0.2511, "recall": 1.0, "friends": 78, "cluster": "36.0", "vtype": "car", "sent": 450, "recv": 483, "lat": 74.41, "path_len": 3, "is_mal": 1, "color": "#ef4444", "status": "Malicious"}, {"id": "108", "x": 675.2, "y": 120.0, "trust": 0.7159, "social": 0.879, "reputation": 0.7156, "reward": 0.6278, "precision": 0.2911, "recall": 1.0, "friends": 95, "cluster": "1.0", "vtype": "car", "sent": 450, "recv": 517, "lat": 71.16, "path_len": 9, "is_mal": 1, "color": "#ef4444", "status": "Malicious"}, {"id": "183", "x": 613.5, "y": 189.2, "trust": 1.0, "social": 0.708, "reputation": 0.9999, "reward": 0.7403, "precision": 0.9044, "recall": 1.0, "friends": 88, "cluster": "8.0", "vtype": "car", "sent": 450, "recv": 424, "lat": 77.49, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "216", "x": 671.6, "y": 181.6, "trust": 0.9871, "social": 0.575, "reputation": 0.987, "reward": 0.7066, "precision": 0.8822, "recall": 1.0, "friends": 67, "cluster": "12.0", "vtype": "car", "sent": 450, "recv": 363, "lat": 77.51, "path_len": 9, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "63", "x": 643.3, "y": 219.2, "trust": 1.0, "social": 0.799, "reputation": 0.9999, "reward": 0.7654, "precision": 0.9038, "recall": 1.0, "friends": 68, "cluster": "37.0", "vtype": "car", "sent": 447, "recv": 426, "lat": 72.94, "path_len": 0, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "137", "x": 729.4, "y": 213.0, "trust": 1.0, "social": 0.83, "reputation": 0.9999, "reward": 0.7655, "precision": 0.915, "recall": 1.0, "friends": 90, "cluster": "0.0", "vtype": "car", "sent": 447, "recv": 472, "lat": 73.62, "path_len": 9, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "202", "x": 665.9, "y": 256.2, "trust": 0.9858, "social": 0.41, "reputation": 0.9857, "reward": 0.6731, "precision": 0.906, "recall": 1.0, "friends": 70, "cluster": "14.0", "vtype": "car", "sent": 447, "recv": 446, "lat": 77.38, "path_len": 2, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}, {"id": "244", "x": 639.4, "y": 282.1, "trust": 0.6863, "social": 0.611, "reputation": 0.6867, "reward": 0.5518, "precision": 0.2748, "recall": 1.0, "friends": 48, "cluster": "9.0", "vtype": "car", "sent": 444, "recv": 343, "lat": 75.27, "path_len": 1, "is_mal": 1, "color": "#ef4444", "status": "Malicious"}, {"id": "43", "x": 638.7, "y": 301.2, "trust": 1.0, "social": 0.894, "reputation": 0.9999, "reward": 0.7903, "precision": 0.8798, "recall": 1.0, "friends": 90, "cluster": "2.0", "vtype": "car", "sent": 441, "recv": 470, "lat": 68.96, "path_len": 3, "is_mal": 0, "color": "#22c55e", "status": "Trusted"}];
+const EDGES = [{"from": "89", "to": "170"}, {"from": "89", "to": "24"}, {"from": "89", "to": "205"}, {"from": "89", "to": "160"}, {"from": "89", "to": "149"}, {"from": "89", "to": "63"}, {"from": "89", "to": "137"}, {"from": "89", "to": "202"}, {"from": "89", "to": "244"}, {"from": "89", "to": "43"}, {"from": "170", "to": "24"}, {"from": "170", "to": "205"}, {"from": "170", "to": "144"}, {"from": "170", "to": "202"}, {"from": "170", "to": "244"}, {"from": "170", "to": "43"}, {"from": "24", "to": "205"}, {"from": "24", "to": "160"}, {"from": "24", "to": "149"}, {"from": "24", "to": "144"}, {"from": "24", "to": "202"}, {"from": "24", "to": "244"}, {"from": "24", "to": "43"}, {"from": "205", "to": "160"}, {"from": "205", "to": "149"}, {"from": "205", "to": "144"}, {"from": "205", "to": "201"}, {"from": "205", "to": "174"}, {"from": "205", "to": "244"}, {"from": "205", "to": "43"}, {"from": "160", "to": "149"}, {"from": "160", "to": "242"}, {"from": "160", "to": "201"}, {"from": "149", "to": "242"}, {"from": "149", "to": "144"}, {"from": "149", "to": "201"}, {"from": "242", "to": "201"}, {"from": "144", "to": "201"}, {"from": "144", "to": "174"}, {"from": "144", "to": "157"}, {"from": "144", "to": "195"}, {"from": "144", "to": "110"}, {"from": "144", "to": "129"}, {"from": "201", "to": "174"}, {"from": "201", "to": "157"}, {"from": "201", "to": "195"}, {"from": "201", "to": "110"}, {"from": "201", "to": "129"}, {"from": "174", "to": "157"}, {"from": "174", "to": "195"}, {"from": "174", "to": "110"}, {"from": "174", "to": "129"}, {"from": "157", "to": "195"}, {"from": "157", "to": "110"}, {"from": "157", "to": "129"}, {"from": "157", "to": "97"}, {"from": "157", "to": "197"}, {"from": "157", "to": "27"}, {"from": "195", "to": "110"}, {"from": "195", "to": "129"}, {"from": "195", "to": "97"}, {"from": "195", "to": "197"}, {"from": "195", "to": "27"}, {"from": "110", "to": "129"}, {"from": "110", "to": "97"}, {"from": "110", "to": "197"}, {"from": "110", "to": "27"}, {"from": "110", "to": "223"}, {"from": "129", "to": "97"}, {"from": "129", "to": "197"}, {"from": "129", "to": "27"}, {"from": "129", "to": "199"}, {"from": "129", "to": "223"}, {"from": "97", "to": "197"}, {"from": "97", "to": "27"}, {"from": "97", "to": "199"}, {"from": "97", "to": "215"}, {"from": "197", "to": "27"}, {"from": "197", "to": "199"}, {"from": "197", "to": "215"}, {"from": "197", "to": "223"}, {"from": "27", "to": "199"}, {"from": "27", "to": "215"}, {"from": "27", "to": "223"}, {"from": "27", "to": "130"}, {"from": "199", "to": "215"}, {"from": "199", "to": "223"}, {"from": "199", "to": "186"}, {"from": "199", "to": "78"}, {"from": "199", "to": "130"}, {"from": "215", "to": "186"}, {"from": "215", "to": "78"}, {"from": "215", "to": "130"}, {"from": "223", "to": "78"}, {"from": "223", "to": "130"}, {"from": "223", "to": "172"}, {"from": "223", "to": "132"}, {"from": "223", "to": "182"}, {"from": "186", "to": "78"}, {"from": "186", "to": "130"}, {"from": "186", "to": "94"}, {"from": "78", "to": "130"}, {"from": "78", "to": "172"}, {"from": "78", "to": "94"}, {"from": "78", "to": "132"}, {"from": "130", "to": "172"}, {"from": "130", "to": "94"}, {"from": "130", "to": "132"}, {"from": "130", "to": "182"}, {"from": "130", "to": "235"}, {"from": "172", "to": "132"}, {"from": "172", "to": "182"}, {"from": "172", "to": "235"}, {"from": "94", "to": "132"}, {"from": "94", "to": "84"}, {"from": "132", "to": "182"}, {"from": "132", "to": "235"}, {"from": "132", "to": "84"}, {"from": "132", "to": "7"}, {"from": "182", "to": "235"}, {"from": "182", "to": "7"}, {"from": "235", "to": "7"}, {"from": "235", "to": "236"}, {"from": "84", "to": "7"}, {"from": "84", "to": "218"}, {"from": "84", "to": "188"}, {"from": "84", "to": "236"}, {"from": "7", "to": "218"}, {"from": "7", "to": "188"}, {"from": "7", "to": "236"}, {"from": "7", "to": "212"}, {"from": "7", "to": "121"}, {"from": "218", "to": "188"}, {"from": "218", "to": "236"}, {"from": "218", "to": "212"}, {"from": "218", "to": "121"}, {"from": "188", "to": "236"}, {"from": "188", "to": "212"}, {"from": "188", "to": "121"}, {"from": "188", "to": "50"}, {"from": "236", "to": "212"}, {"from": "236", "to": "121"}, {"from": "236", "to": "50"}, {"from": "236", "to": "146"}, {"from": "236", "to": "240"}, {"from": "212", "to": "121"}, {"from": "212", "to": "50"}, {"from": "212", "to": "146"}, {"from": "212", "to": "240"}, {"from": "121", "to": "50"}, {"from": "121", "to": "146"}, {"from": "121", "to": "240"}, {"from": "121", "to": "206"}, {"from": "50", "to": "146"}, {"from": "50", "to": "240"}, {"from": "50", "to": "45"}, {"from": "50", "to": "206"}, {"from": "50", "to": "25"}, {"from": "146", "to": "240"}, {"from": "146", "to": "45"}, {"from": "146", "to": "206"}, {"from": "146", "to": "25"}, {"from": "240", "to": "45"}, {"from": "240", "to": "206"}, {"from": "240", "to": "25"}, {"from": "45", "to": "206"}, {"from": "45", "to": "25"}, {"from": "206", "to": "25"}, {"from": "206", "to": "116"}, {"from": "206", "to": "37"}, {"from": "206", "to": "71"}, {"from": "25", "to": "116"}, {"from": "25", "to": "37"}, {"from": "25", "to": "71"}, {"from": "116", "to": "37"}, {"from": "116", "to": "71"}, {"from": "116", "to": "217"}, {"from": "116", "to": "127"}, {"from": "116", "to": "227"}, {"from": "116", "to": "truck_19"}, {"from": "37", "to": "71"}, {"from": "37", "to": "217"}, {"from": "37", "to": "127"}, {"from": "37", "to": "227"}, {"from": "37", "to": "truck_19"}, {"from": "71", "to": "217"}, {"from": "71", "to": "127"}, {"from": "71", "to": "227"}, {"from": "71", "to": "truck_19"}, {"from": "71", "to": "232"}, {"from": "71", "to": "90"}, {"from": "217", "to": "127"}, {"from": "217", "to": "227"}, {"from": "217", "to": "truck_19"}, {"from": "217", "to": "232"}, {"from": "217", "to": "90"}, {"from": "217", "to": "104"}, {"from": "127", "to": "227"}, {"from": "127", "to": "truck_19"}, {"from": "127", "to": "232"}, {"from": "127", "to": "90"}, {"from": "127", "to": "104"}, {"from": "127", "to": "42"}, {"from": "227", "to": "truck_19"}, {"from": "227", "to": "232"}, {"from": "227", "to": "90"}, {"from": "227", "to": "104"}, {"from": "227", "to": "42"}, {"from": "227", "to": "57"}, {"from": "truck_19", "to": "232"}, {"from": "truck_19", "to": "90"}, {"from": "truck_19", "to": "104"}, {"from": "truck_19", "to": "42"}, {"from": "truck_19", "to": "57"}, {"from": "232", "to": "90"}, {"from": "232", "to": "104"}, {"from": "232", "to": "42"}, {"from": "232", "to": "57"}, {"from": "90", "to": "104"}, {"from": "90", "to": "42"}, {"from": "90", "to": "57"}, {"from": "90", "to": "133"}, {"from": "104", "to": "42"}, {"from": "104", "to": "57"}, {"from": "104", "to": "112"}, {"from": "104", "to": "133"}, {"from": "104", "to": "3"}, {"from": "104", "to": "62"}, {"from": "42", "to": "57"}, {"from": "42", "to": "133"}, {"from": "42", "to": "3"}, {"from": "42", "to": "62"}, {"from": "57", "to": "112"}, {"from": "57", "to": "133"}, {"from": "57", "to": "3"}, {"from": "57", "to": "62"}, {"from": "57", "to": "34"}, {"from": "112", "to": "133"}, {"from": "112", "to": "3"}, {"from": "112", "to": "180"}, {"from": "133", "to": "3"}, {"from": "133", "to": "62"}, {"from": "133", "to": "180"}, {"from": "133", "to": "34"}, {"from": "133", "to": "150"}, {"from": "3", "to": "62"}, {"from": "3", "to": "180"}, {"from": "3", "to": "34"}, {"from": "3", "to": "150"}, {"from": "62", "to": "180"}, {"from": "62", "to": "34"}, {"from": "62", "to": "150"}, {"from": "180", "to": "34"}, {"from": "180", "to": "150"}, {"from": "180", "to": "209"}, {"from": "180", "to": "103"}, {"from": "34", "to": "150"}, {"from": "34", "to": "103"}, {"from": "34", "to": "185"}, {"from": "150", "to": "209"}, {"from": "150", "to": "103"}, {"from": "150", "to": "185"}, {"from": "150", "to": "208"}, {"from": "209", "to": "103"}, {"from": "209", "to": "185"}, {"from": "209", "to": "208"}, {"from": "209", "to": "142"}, {"from": "103", "to": "185"}, {"from": "103", "to": "208"}, {"from": "103", "to": "142"}, {"from": "103", "to": "187"}, {"from": "185", "to": "208"}, {"from": "185", "to": "142"}, {"from": "185", "to": "187"}, {"from": "185", "to": "189"}, {"from": "208", "to": "142"}, {"from": "208", "to": "187"}, {"from": "208", "to": "189"}, {"from": "142", "to": "187"}, {"from": "142", "to": "189"}, {"from": "187", "to": "189"}, {"from": "187", "to": "0"}, {"from": "187", "to": "131"}, {"from": "189", "to": "231"}, {"from": "189", "to": "0"}, {"from": "189", "to": "131"}, {"from": "189", "to": "107"}, {"from": "231", "to": "0"}, {"from": "231", "to": "131"}, {"from": "231", "to": "107"}, {"from": "231", "to": "183"}, {"from": "0", "to": "131"}, {"from": "0", "to": "107"}, {"from": "0", "to": "183"}, {"from": "131", "to": "107"}, {"from": "131", "to": "69"}, {"from": "131", "to": "108"}, {"from": "131", "to": "183"}, {"from": "131", "to": "63"}, {"from": "107", "to": "69"}, {"from": "107", "to": "108"}, {"from": "107", "to": "183"}, {"from": "107", "to": "216"}, {"from": "107", "to": "63"}, {"from": "69", "to": "108"}, {"from": "69", "to": "183"}, {"from": "69", "to": "216"}, {"from": "108", "to": "183"}, {"from": "108", "to": "216"}, {"from": "108", "to": "63"}, {"from": "108", "to": "137"}, {"from": "183", "to": "216"}, {"from": "183", "to": "63"}, {"from": "183", "to": "137"}, {"from": "183", "to": "202"}, {"from": "183", "to": "244"}, {"from": "183", "to": "43"}, {"from": "216", "to": "63"}, {"from": "216", "to": "137"}, {"from": "216", "to": "202"}, {"from": "216", "to": "244"}, {"from": "63", "to": "137"}, {"from": "63", "to": "202"}, {"from": "63", "to": "244"}, {"from": "63", "to": "43"}, {"from": "137", "to": "202"}, {"from": "137", "to": "244"}, {"from": "202", "to": "244"}, {"from": "202", "to": "43"}, {"from": "244", "to": "43"}];
+const TP    = ["89", "170", "24", "205", "160", "149"];
+const THRESHOLD = 0.65;
+
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+let W, H, offsetX=0, offsetY=0, scale=1;
+let selected = null;
+let animStep = -1, animTimer = null;
+
+// Build lookup
+const nodeMap = {};
+NODES.forEach(n => nodeMap[n.id] = n);
+
+function resize() {
+  const wrap = document.getElementById('canvas-wrap');
+  W = canvas.width  = wrap.clientWidth;
+  H = canvas.height = wrap.clientHeight;
+  draw();
+}
+window.addEventListener('resize', resize);
+
+function tx(x) { return x * scale + offsetX; }
+function ty(y) { return y * scale + offsetY; }
+
+function draw() {
+  ctx.clearRect(0,0,W,H);
+
+  // Background grid
+  ctx.strokeStyle = 'rgba(30,58,95,0.3)';
+  ctx.lineWidth = 0.5;
+  for(let gx=0; gx<W; gx+=40) {
+    ctx.beginPath(); ctx.moveTo(gx,0); ctx.lineTo(gx,H); ctx.stroke();
+  }
+  for(let gy=0; gy<H; gy+=40) {
+    ctx.beginPath(); ctx.moveTo(0,gy); ctx.lineTo(W,gy); ctx.stroke();
+  }
+
+  // Draw edges
+  EDGES.forEach(e => {
+    const a = nodeMap[e.from], b = nodeMap[e.to];
+    if(!a||!b) return;
+    ctx.beginPath();
+    ctx.moveTo(tx(a.x), ty(a.y));
+    ctx.lineTo(tx(b.x), ty(b.y));
+    ctx.strokeStyle = 'rgba(79,195,247,0.15)';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+  });
+
+  // Draw trusted path (gold arrows)
+  for(let i=0; i<TP.length-1; i++) {
+    const a = nodeMap[TP[i]], b = nodeMap[TP[i+1]];
+    if(!a||!b) continue;
+
+    const ax=tx(a.x), ay=ty(a.y), bx=tx(b.x), by=ty(b.y);
+    const highlight = (animStep===-1 || i <= animStep);
+
+    if(highlight) {
+      // Glow
+      ctx.save();
+      ctx.shadowColor = '#eab308';
+      ctx.shadowBlur  = 12;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.strokeStyle = '#eab308';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+
+      // Arrowhead
+      const angle = Math.atan2(by-ay, bx-ax);
+      const al = 10 * scale;
+      ctx.save();
+      ctx.fillStyle = '#eab308';
+      ctx.shadowColor = '#eab308';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx - al*Math.cos(angle-0.4), by - al*Math.sin(angle-0.4));
+      ctx.lineTo(bx - al*Math.cos(angle+0.4), by - al*Math.sin(angle+0.4));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // Draw nodes
+  NODES.forEach(n => {
+    const x=tx(n.x), y=ty(n.y);
+    const r = (selected && selected.id===n.id) ? 10*scale : 7*scale;
+    const onPath = TP.includes(n.id);
+
+    // Glow for selected or path nodes
+    if(selected && selected.id===n.id) {
+      ctx.save();
+      ctx.shadowColor = n.color;
+      ctx.shadowBlur  = 20;
+      ctx.beginPath();
+      ctx.arc(x, y, r+4, 0, Math.PI*2);
+      ctx.fillStyle = n.color+'33';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Node circle
+    ctx.save();
+    if(onPath) { ctx.shadowColor=n.color; ctx.shadowBlur=10; }
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI*2);
+    ctx.fillStyle = n.color;
+    ctx.fill();
+    ctx.strokeStyle = selected&&selected.id===n.id ? '#fff' : 'rgba(255,255,255,0.3)';
+    ctx.lineWidth = selected&&selected.id===n.id ? 2 : 0.5;
+    ctx.stroke();
+    ctx.restore();
+
+    // Vehicle ID label
+    if(scale > 0.7) {
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.font = `${Math.round(8*scale)}px monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillText(n.id, x, y + r + 10*scale);
+    }
+  });
+}
+
+// Click detection
+canvas.addEventListener('click', e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+
+  let hit = null;
+  let minDist = Infinity;
+
+  NODES.forEach(n => {
+    const nx=tx(n.x), ny=ty(n.y);
+    const d = Math.sqrt((mx-nx)**2+(my-ny)**2);
+    if(d < 15 && d < minDist) { minDist=d; hit=n; }
+  });
+
+  selected = hit;
+  if(hit) showInfo(hit);
+  else hideInfo();
+  draw();
+});
+
+// Pan & zoom
+let dragging=false, dragStart={x:0,y:0}, startOffset={x:0,y:0};
+canvas.addEventListener('mousedown', e => {
+  dragging=true;
+  dragStart={x:e.clientX,y:e.clientY};
+  startOffset={x:offsetX,y:offsetY};
+});
+canvas.addEventListener('mousemove', e => {
+  if(!dragging) return;
+  offsetX = startOffset.x + (e.clientX - dragStart.x);
+  offsetY = startOffset.y + (e.clientY - dragStart.y);
+  draw();
+});
+canvas.addEventListener('mouseup', () => dragging=false);
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 1.1 : 0.9;
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  offsetX = mx - (mx - offsetX) * factor;
+  offsetY = my - (my - offsetY) * factor;
+  scale *= factor;
+  scale = Math.min(3, Math.max(0.3, scale));
+  draw();
+}, {passive:false});
+
+function resetView() {
+  scale=1; offsetX=0; offsetY=0;
+  selected=null; hideInfo(); draw();
+}
+
+function animatePath() {
+  if(animTimer) { clearInterval(animTimer); animTimer=null; animStep=-1; draw(); return; }
+  animStep=0;
+  animTimer = setInterval(() => {
+    animStep++;
+    if(animStep >= TP.length) {
+      clearInterval(animTimer); animTimer=null; animStep=-1;
+    }
+    draw();
+  }, 400);
+}
+
+function trustColor(v) {
+  if(v>=0.85) return 'good';
+  if(v>=0.65) return '';
+  return 'bad';
+}
+
+function bar(val, color) {
+  return `<div class="bar-wrap"><div class="bar-fill" style="width:${Math.round(val*100)}%;background:${color}"></div></div>`;
+}
+
+function showInfo(n) {
+  const panel = document.getElementById('vehicle-info');
+  const idle  = document.getElementById('panel-idle');
+  idle.style.display = 'none';
+  panel.style.display = 'block';
+
+  const onPath = TP.includes(n.id);
+  const pathIdx = TP.indexOf(n.id);
+
+  panel.innerHTML = `
+    <div class="vid-badge">Vehicle ${n.id}</div>
+    <div>
+      <span class="status-badge status-${n.is_mal?'malicious':(n.trust>=THRESHOLD?'trusted':'below')}">
+        ${n.status}
+      </span>
+      ${onPath?'<span class="status-badge" style="background:#713f12;color:#fde047;border:1px solid #eab308;margin-left:6px">Trusted Path</span>':''}
+    </div>
+
+    <div class="section-hdr">Identity</div>
+    <div class="metric-row">
+      <span class="metric-label">Type</span>
+      <span class="metric-value">&#x1F697; ${n.vtype}</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">Cluster</span>
+      <span class="metric-value">${n.cluster}</span>
+    </div>
+    ${onPath?`<div class="metric-row">
+      <span class="metric-label">Path Position</span>
+      <span class="metric-value good">Hop #${pathIdx+1} of ${TP.length}</span>
+    </div>`:''}
+
+    <div class="section-hdr">Trust Metrics</div>
+    <div class="metric-row">
+      <span class="metric-label">Trust Score</span>
+      <span class="metric-value ${trustColor(n.trust)}">${n.trust}</span>
+    </div>
+    ${bar(n.trust, n.trust>=THRESHOLD?'#22c55e':'#ef4444')}
+
+    <div class="metric-row">
+      <span class="metric-label">Precision</span>
+      <span class="metric-value ${trustColor(n.precision)}">${n.precision}</span>
+    </div>
+    ${bar(n.precision,'#4fc3f7')}
+
+    <div class="metric-row">
+      <span class="metric-label">Recall</span>
+      <span class="metric-value ${trustColor(n.recall)}">${n.recall}</span>
+    </div>
+    ${bar(n.recall,'#818cf8')}
+
+    <div class="section-hdr">Social Factors</div>
+    <div class="metric-row">
+      <span class="metric-label">Social Score</span>
+      <span class="metric-value">${n.social}</span>
+    </div>
+    ${bar(n.social,'#a78bfa')}
+
+    <div class="metric-row">
+      <span class="metric-label">Reputation</span>
+      <span class="metric-value">${n.reputation}</span>
+    </div>
+    ${bar(n.reputation,'#f472b6')}
+
+    <div class="metric-row">
+      <span class="metric-label">Friends Count</span>
+      <span class="metric-value good">${n.friends}</span>
+    </div>
+
+    <div class="section-hdr">Reward & Communication</div>
+    <div class="metric-row">
+      <span class="metric-label">Reward Score</span>
+      <span class="metric-value ${trustColor(n.reward)}">${n.reward}</span>
+    </div>
+    ${bar(n.reward,'#fbbf24')}
+
+    <div class="metric-row">
+      <span class="metric-label">Msgs Sent</span>
+      <span class="metric-value">${n.sent}</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">Msgs Received</span>
+      <span class="metric-value">${n.recv}</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">Avg Latency</span>
+      <span class="metric-value ${n.lat<20?'good':n.lat<50?'':'warn'}">${n.lat} ms</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">Path Length</span>
+      <span class="metric-value">${n.path_len} hops</span>
+    </div>
+  `;
+}
+
+function hideInfo() {
+  document.getElementById('vehicle-info').style.display='none';
+  document.getElementById('panel-idle').style.display='block';
+}
+
+resize();
+</script>
+</body>
+</html>

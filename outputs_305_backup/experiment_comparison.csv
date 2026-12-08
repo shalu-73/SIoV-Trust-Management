@@ -1,0 +1,6 @@
+Method,Trusted_Mean_Trust,Malicious_Mean_Trust,Trust_Separation,F1_Score,Accuracy
+Step 2 Baseline Trust,0.5575177884615384,0.5519967741935483,0.005521014267990121,,
+Logistic Regression,,,,0.962,0.9883
+Random Forest,,,,0.961,0.9883
+LR + RF Ensemble,,,,0.9744,0.9922
+Step 5 RL Adaptive Trust,0.7391822115384614,0.024367741935483873,0.7148144696029776,,0.995

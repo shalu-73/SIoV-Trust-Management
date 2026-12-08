@@ -1,0 +1,39 @@
+SIoV EXPERIMENTAL RESULTS
+=========================
+
+Vehicles evaluated: 239
+Trusted vehicles: 208
+Malicious vehicles: 31
+
+TRUST
+-----
+Trusted initial mean: 0.5575
+Trusted adaptive mean: 0.7392
+Trusted trust change: +0.1817
+
+Malicious initial mean: 0.5520
+Malicious adaptive mean: 0.0244
+Malicious trust change: -0.5276
+
+Baseline trust separation: 0.0055
+RL adaptive trust separation: 0.7148
+
+ML
+--
+LR accuracy: 98.83%
+RF accuracy: 98.83%
+LR + RF accuracy: 99.22%
+
+LR OOF F1: 0.9620
+RF OOF F1: 0.9610
+LR + RF OOF F1: 0.9744
+
+RL
+--
+Held-out evaluation messages: 1603
+RL action accuracy: 99.50%
+Total RL reward: 7100
+
+Malicious vehicles protected: 40/40
+Malicious vehicles isolated: 36/40
+Trusted vehicles isolated: 0/203

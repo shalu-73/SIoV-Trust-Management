@@ -1,0 +1,39 @@
+SIoV EXPERIMENTAL RESULTS
+=========================
+
+Vehicles in Step 2 summary: 500
+Vehicles in ML predictions: 500
+Vehicles merged with Q-learning: 483
+Trusted vehicles in merged data: 423
+Malicious vehicles in merged data: 60
+
+TRUST ANALYSIS
+--------------
+Trusted initial mean: 0.5570
+Trusted Q-learning adaptive mean: 0.7782
+Malicious initial mean: 0.5550
+Malicious Q-learning adaptive mean: 0.0226
+Baseline trust separation: 0.0020
+Q-learning adaptive trust separation: 0.7555
+
+ML MODEL RESULTS (OOF)
+---------------------
+Logistic Regression: accuracy=0.9960, precision=1.0000, recall=0.9667, F1=0.9831, ROC-AUC=1.0000
+Random Forest: accuracy=0.9840, precision=1.0000, recall=0.8667, F1=0.9286, ROC-AUC=0.9991
+XGBoost: accuracy=0.9860, precision=0.9344, recall=0.9500, F1=0.9421, ROC-AUC=0.9991
+LR + RF + XGBoost Ensemble: accuracy=0.9940, precision=1.0000, recall=0.9500, F1=0.9744, ROC-AUC=0.9998
+
+ML HOLDOUT RESULTS
+------------------
+Logistic Regression: accuracy=0.9760, precision=1.0000, recall=0.8000, F1=0.8889, ROC-AUC=0.9994
+Random Forest: accuracy=0.9680, precision=1.0000, recall=0.7333, F1=0.8462, ROC-AUC=0.9921
+XGBoost: accuracy=0.9680, precision=1.0000, recall=0.7333, F1=0.8462, ROC-AUC=0.9952
+
+REINFORCEMENT LEARNING (HELD-OUT)
+---------------------------------
+Q-learning: evaluation_messages=3244, accuracy=0.9969, reward=13892
+  actions accept/penalize/isolate=1812/33/1399
+  malicious protected=59/60, malicious isolated=57/60, trusted isolated=0/423
+Double Q-learning: evaluation_messages=3244, accuracy=0.9975, reward=13874
+  actions accept/penalize/isolate=1810/52/1382
+  malicious protected=59/60, malicious isolated=59/60, trusted isolated=0/423

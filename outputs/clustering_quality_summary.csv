@@ -1,0 +1,4 @@
+method,total_clusters,average_cluster_size,maximum_cluster_size,singleton_clusters,large_clusters,average_trust,malicious_heads
+Balanced,936,2.67,10,409,299,0.5793,93
+Existing,517,4.83,85,273,165,0.5825,47
+Improved,917,2.72,18,411,284,0.5792,92

@@ -1,0 +1,3 @@
+Algorithm,evaluation_messages,accuracy,reward,accept,penalize,isolate,malicious_protected,malicious_isolated,trusted_isolated,malicious_total,trusted_total
+Q-learning,3244,0.9969,13892,1812,33,1399,59,57,0,60,423
+Double Q-learning,3244,0.9975,13874,1810,52,1382,59,59,0,60,423
